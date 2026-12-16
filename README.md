@@ -1,6 +1,6 @@
 # MIDAS GTS NX Agent Skill & Local MCP Server (`gts-nx`)
 
-A unified AI agent **skill** and **local 38-tool MCP server** for building, editing, solving, and post-processing **MIDAS GTS NX** 2D and 3D geotechnical finite element models from Claude Code, Antigravity, Codex, or Claude Desktop.
+A unified AI agent **skill** and **local 38-tool MCP server** for building, editing, solving, and post-processing **MIDAS GTS NX** 2D and 3D geotechnical finite element models.
 
 Everything runs **100% locally on your Windows machine** alongside your MIDAS GTS NX installation — models can be created or edited directly as native binary `.gts` projects and Nastran `.mec` decks, manipulated live inside an open GTS NX window (API bridge + window automation), patched at the binary table level, solved headlessly with `MecSolver.exe`, and post-processed from binary `.nfxp` result files.
 
