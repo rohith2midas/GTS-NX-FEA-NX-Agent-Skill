@@ -1,0 +1,7 @@
+numpy>=1.24
+mcp>=1.2
+Pillow>=10.0
+
+# Optional (for 2D/3D meshing and contour plotting)
+matplotlib>=3.7
+# gmsh>=4.12

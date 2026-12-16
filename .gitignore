@@ -1,0 +1,19 @@
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Runtime bridge token and local scratch PID files (generated locally at runtime)
+scripts/token.txt
+scripts/mxt_import_test/imptest/
+
+# Solver outputs and temporary files
+*.nfxp
+*.out
+*.log
+*.bak
+*.tmp
+.DS_Store
+Thumbs.db
