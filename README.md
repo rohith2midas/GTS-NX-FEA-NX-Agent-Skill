@@ -1,8 +1,8 @@
-# MIDAS GTS NX Agent Skill & Local MCP Server (`gts-nx`)
+# MIDAS GTS NX & FEA NX Agent Skill & Local MCP Server (`gts-nx`)
 
-A unified AI agent **skill** and **local 38-tool MCP server** for building, editing, solving, and post-processing **MIDAS GTS NX** 2D and 3D geotechnical finite element models.
+A unified AI agent **skill** and **local 40-tool MCP server** for building, editing, solving, and post-processing **MIDAS GTS NX** (`.gts`) and **MIDAS FEA NX** (`.fea`) 2D and 3D finite element models.
 
-Everything runs **100% locally on your Windows machine** alongside your MIDAS GTS NX installation — models can be created or edited directly as native binary `.gts` projects and Nastran `.mec` decks, manipulated live inside an open GTS NX window (API bridge + window automation), patched at the binary table level, solved headlessly with `MecSolver.exe`, and post-processed from binary `.nfxp` result files.
+Everything runs **100% locally on your Windows machine** alongside your MIDAS GTS NX / FEA NX installation — models can be created or edited directly as native binary `.gts`/`.fea` projects and Nastran `.mec` decks, manipulated live inside an open GTS NX window (API bridge + window automation for both `NXGTmain.exe` and `FEAmain.exe`), patched at the binary table level, solved headlessly with `MecSolver.exe`, and post-processed from binary `.nfxp` result files.
 
 ---
 
@@ -11,7 +11,8 @@ Everything runs **100% locally on your Windows machine** alongside your MIDAS GT
 - **End-to-end 2D & 3D modelling:** Generate native `.gts` (FileVersion 370) projects and `.mec` solver decks with soil stratigraphy, structural beams/trusses/plates, 2D/3D geogrids, interfaces, split boundary sets, prescribed displacements, gravity/nodal loads, and multi-stage construction sequences.
 - **Live GTS NX integration:** Connect to an open GTS NX window through its embedded NX GeoTech WebView2 API bridge to read/write model collections, plus PID-targeted window automation (`Save`, `Save As`, `Open`, `Analysis > Perform`, screenshots, and Output pane logs).
 - **Binary `.gts` patching & inspection:** Insert or update records not exposed on the live API channel (such as `_GFORC` nodal forces and `_ECRD._BETAANGLE` beam roll angles), or edit any binary table cleanly via `gtstable.py`.
-- **Headless solving & `.nfxp` post-processing:** Run `MecSolver.exe` directly from Python/CLI/MCP, monitor live convergence and bisections, and extract nodal/element results from `.nfxp` files (including multi-GB memory-mapped reading).
+- **Headless solving & `.nfxp` post-processing:** Run `MecSolver.exe` (GTS NX or FEA NX) directly from Python/CLI/MCP, monitor live convergence and bisections, and extract nodal/element results from `.nfxp` files (including multi-GB memory-mapped reading).
+- **MIDAS FEA NX extension:** Native `.fea` project inspection (`scripts/fea_nx.py`, `fea_inspect_model`), binary table editing (`gtstable.py`), `FEAmain.exe` window automation (`gui_tools.py`), headless FEA NX `MecSolver.exe` (`fea_run_solver`), and `.nfxp` extraction (see `references/fea-nx.md`).
 
 ---
 
@@ -38,21 +39,23 @@ gts-nx-skill/
 ├── references/
 │   ├── api-notes.md          # API channel protocol, collections, record schemas, .gts binary tables
 │   ├── bridge-route.md       # Live API bridge guide, window helpers & script recipes
-│   └── file-route.md         # 18 file/solver tools & canonical .gts / .mec modelling rules
+│   ├── file-route.md         # 18 file/solver tools & canonical .gts / .mec modelling rules
+│   └── fea-nx.md             # MIDAS FEA NX extension (.fea format, FEAmain.exe, FEA NX MecSolver)
 ├── scripts/
 │   ├── nx.py, relay.py, nx_bridge.js, install_bridge.py   # Live GTS NX API bridge
-│   ├── gtstable.py, gts_dump_rows.py                      # Binary .gts table editor & inspector
+│   ├── fea_nx.py                                          # MIDAS FEA NX CLI & Python helper
+│   ├── gtstable.py, gts_dump_rows.py                      # Binary .gts/.fea table editor & inspector
 │   ├── nfxp.py, nfxp_big.py, nfxp_mm.py, extract_results.py  # Binary .nfxp result readers
 │   ├── backup_model.py, check_mesh.py, clear_model.py, ...   # Generic model helpers
 │   ├── mxt_import_test/      # Isolated GTS NX process & window helpers
 │   └── filetools/            # 18-tool .gts/.mec/.nfxp engine + template_base.gts
 └── mcp_server/
-    ├── gts_nx_mcp.py         # Unified 38-tool local stdio MCP server
+    ├── gts_nx_mcp.py         # Unified 40-tool local stdio MCP server
     ├── bridge_tools.py       # Live bridge Python helper module
-    ├── gui_tools.py          # PID-targeted GTS NX window automation
+    ├── gui_tools.py          # PID-targeted GTS NX / FEA NX window automation
     ├── gts_patch.py          # Binary .gts patcher (_GFORC nodal forces & beam roll angle)
     ├── test_connection.py    # End-to-end stdio smoke test
-    └── README.md             # Full 38-tool table & client registration details
+    └── README.md             # Full 40-tool table & client registration details
 ```
 
 ---
@@ -144,6 +147,14 @@ You do **not** need to register an MCP server, run `relay.py`, or modify your GT
      ```powershell
      python scripts\mxt_import_test\open_model.py C:\path\to\model.gts
      ```
+
+### MIDAS FEA NX Extension (CLI & Python)
+```powershell
+python scripts\fea_nx.py status
+python scripts\fea_nx.py inspect C:\path\to\model.fea
+python scripts\fea_nx.py solve C:\path\to\model.mec --threads 1
+```
+All `.nfxp` readers (`run_tool.py inspect_nfxp_file`, `extract_nfxp_results`, `midas_nfxp.NfxpFile`), `.mec` inspectors, `gtstable.py`, and `gui_tools.Win(pid)` (targeting `FEAmain.exe`) work directly with FEA NX — see `references/fea-nx.md`.
 
 ### Optional: Live GTS NX API Bridge (Read/Write Active Model Tab)
 1. Start the local loopback relay (generates a per-machine `scripts/token.txt` on first run):

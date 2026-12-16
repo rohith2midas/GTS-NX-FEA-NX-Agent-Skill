@@ -1,6 +1,6 @@
 ---
 name: gts-nx
-description: Build, modify, solve, and post-process MIDAS GTS NX 2D and 3D geotechnical FE models using one unified workflow — combining direct .gts / .mec file generation and binary table patching, live GTS NX API & window automation, headless MecSolver execution, and .nfxp result extraction. Use this whenever the user mentions GTS NX, midas GTS, the GTS NX API or APIServer, NX GeoTech / SmartTools, .gts / .mec / .nfxp / .fpn files, MecSolver, or asks to model, mesh, modify, check, convert, solve, or post-process a geotechnical model in GTS NX.
+description: Build, modify, solve, and post-process MIDAS GTS NX (.gts) and MIDAS FEA NX (.fea) 2D and 3D finite element models using one unified workflow — combining direct .gts / .fea / .mec file generation and binary table patching, live GTS NX API & GTS NX / FEA NX window automation, headless MecSolver execution, and .nfxp result extraction. Use this whenever the user mentions GTS NX, midas GTS, FEA NX, midas FEA, FEAmain, the GTS NX API or APIServer, NX GeoTech / SmartTools, .gts / .fea / .mec / .nfxp / .fpn files, MecSolver, or asks to model, mesh, modify, check, convert, solve, or post-process a model in GTS NX or FEA NX.
 ---
 
 # MIDAS GTS NX Unified Skill
@@ -168,6 +168,15 @@ Or run `python "$SKILL\scripts\filetools\run_tool.py" run_mec_solver mec_path=C:
 
 ## 7. Local MCP Server
 
-- `mcp_server/gts_nx_mcp.py` serves this entire skill locally over stdio as **38 MCP tools** (`guide`, `guide_search`, `bridge_*`, `gui_*`, `gts_add_nodal_forces`, plus the 18 direct file/solver tools) for clients without native skills (Claude Desktop, Antigravity, Codex). It reads `SKILL.md` and `references/` live.
+- `mcp_server/gts_nx_mcp.py` serves this entire skill locally over stdio as **40 MCP tools** (`guide`, `guide_search`, `bridge_*`, `gui_*`, `gts_add_nodal_forces`, `fea_inspect_model`, `fea_run_solver`, plus the 18 direct file/solver tools) for clients without native skills. It reads `SKILL.md` and `references/` live.
 - See `mcp_server/README.md` for the full tool table and client registration commands. Only modify a client's MCP config when the user explicitly asks and names the client.
 - `scripts/filetools/server.py --transport stdio` runs the standalone 18-tool file/solver MCP server.
+
+## 8. MIDAS FEA NX Extension (`references/fea-nx.md`, `scripts/fea_nx.py`)
+
+MIDAS FEA NX uses the **exact same `DATAPOOL_COMPONENT_*` (FileVersion 370) binary database, Nastran `.mec` cards, `MecSolver.exe` flags, and `.nfxp` result format** as GTS NX (verified with zero column differences in `_MATL`, `_PROP`, `_STAG`, `_GTMCAS`, `_STRMODEL`).
+
+- **CLI & Python helper:** `python "$SKILL\scripts\fea_nx.py" status | inspect <model.fea> | solve <model.mec> [--threads 1]` (or MCP tools `fea_inspect_model` and `fea_run_solver`).
+- **Shared tools that work directly on `.fea` / `.mec` / `.nfxp`:** `scripts/gtstable.py`, `scripts/gts_dump_rows.py`, `inspect_gts_model`, `inspect_mec_model`, `modify_mec_model`, `inspect_nfxp_file`, `extract_nfxp_results`, `midas_nfxp.NfxpFile`, `scripts/nfxp.py`, and `scripts/nfxp_big.py`.
+- **Window automation:** `mcp_server/gui_tools.py` (`processes("fea-nx")` and `Win(pid)`) supports both `NXGTmain.exe` (GTS NX) and `FEAmain.exe` (FEA NX).
+- **Differences from GTS NX:** FEA NX has **no `SmartTools` folder** (so the WebView2 `relay.py` API bridge does not apply); `export_gts_to_mec` does not emit non-staged `SOL 101` subcases or `_GPRES` (`PLOAD4`) cards (write `.mec` directly or export from `FEAmain.exe`); solver defaults to `C:\Program Files\MIDAS\FEA NX\64bit Solver\MecSolver.exe` (override via `FEANX_SOLVER_EXE`).

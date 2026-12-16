@@ -1,6 +1,7 @@
-"""Window-message automation of one GTS NX process, chosen by process id. Nothing here moves the pointer or takes
-the keyboard focus: commands are posted to the main window and dialogs are filled through their own controls.
-Every function refuses a pid that is not an NXGTmain.exe process and refuses to act while a dialog is open."""
+"""Window-message automation of one MIDAS GTS NX (NXGTmain.exe) or MIDAS FEA NX (FEAmain.exe) process, chosen by PID.
+Nothing here moves the pointer or takes keyboard focus: commands are posted to the main window and dialogs are filled
+through their own controls. Every function refuses a pid that is not a running NXGTmain.exe or FEAmain.exe process and
+refuses to act while a dialog is open."""
 import ctypes
 import ctypes.wintypes as wt
 import os
@@ -45,14 +46,20 @@ def _ps(cmd):
     return subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, text=True).stdout
 
 
-def processes():
-    """[{pid, title, exe}] for every running NXGTmain.exe."""
-    out = _ps("Get-Process NXGTmain -ErrorAction SilentlyContinue | ForEach-Object { \"$($_.Id)`t$($_.MainWindowTitle)`t$($_.Path)\" }")
+def processes(product="all"):
+    """[{pid, title, exe, product}] for running NXGTmain.exe (gts-nx) and/or FEAmain.exe (fea-nx)."""
+    targets = []
+    if product in ("all", "gts-nx", "gts"):
+        targets.append(("NXGTmain", "gts-nx"))
+    if product in ("all", "fea-nx", "fea"):
+        targets.append(("FEAmain", "fea-nx"))
     rows = []
-    for line in out.splitlines():
-        p = line.split("\t")
-        if len(p) == 3 and p[0].strip().isdigit():
-            rows.append({"pid": int(p[0]), "title": p[1], "exe": p[2]})
+    for proc_name, prod_tag in targets:
+        out = _ps(f"Get-Process {proc_name} -ErrorAction SilentlyContinue | ForEach-Object {{ \"$($_.Id)`t$($_.MainWindowTitle)`t$($_.Path)\" }}")
+        for line in out.splitlines():
+            p = line.split("\t")
+            if len(p) == 3 and p[0].strip().isdigit():
+                rows.append({"pid": int(p[0]), "title": p[1], "exe": p[2], "product": prod_tag})
     return rows
 
 
@@ -69,8 +76,10 @@ def solvers(match=""):
 class Win:
     def __init__(self, pid):
         self.pid = int(pid)
-        if self.pid not in {p["pid"] for p in processes()}:
-            raise GuiError(f"process {self.pid} is not a running NXGTmain.exe")
+        procs = {p["pid"]: p for p in processes("all")}
+        if self.pid not in procs:
+            raise GuiError(f"process {self.pid} is not a running NXGTmain.exe or FEAmain.exe")
+        self.product = procs[self.pid]["product"]
 
     # ---- window helpers
     def _pid_of(self, h):

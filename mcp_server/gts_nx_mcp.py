@@ -1,4 +1,4 @@
-"""Local stdio MCP server for the MIDAS GTS NX unified skill (38 tools behind one connection).
+"""Local stdio MCP server for the MIDAS GTS NX & FEA NX unified skill (40 tools behind one connection).
 
     python gts_nx_mcp.py                    serve locally over stdio (what an MCP client starts)
     python gts_nx_mcp.py --list             print the tools and exit (no connection)
@@ -8,6 +8,7 @@ Tool groups
     bridge_*                 read and write the active model in a running GTS NX via the local API bridge
     gui_*                    save, open, run and inspect a GTS NX window by process id (Windows messages)
     gts_add_nodal_forces     patch _GFORC nodal forces and upright beam roll angle into a saved .gts file
+    fea_inspect_model, fea_run_solver  MIDAS FEA NX (.fea) inspection & headless FEA NX MecSolver execution
     the 18 file/solver tools write .mec / .gts directly, solve headless with MecSolver, read .nfxp results
 
 The server lives inside the skill folder and reads SKILL.md and references/ when asked, so it is never out of
@@ -32,6 +33,7 @@ from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
 
 with contextlib.redirect_stdout(sys.stderr):
     import bridge_tools as B  # noqa: E402
+    import fea_nx as F  # noqa: E402
     import gui_tools as G  # noqa: E402
     import gts_patch as P  # noqa: E402
     import server as FILETOOLS  # noqa: E402  (the midas-gts-nx tool functions; importing starts nothing)
@@ -98,7 +100,8 @@ def tool(structured=None):
 
 # ---------------------------------------------------------------------------------------------- knowledge
 TOPICS = {"overview": "SKILL.md", "bridge": os.path.join("references", "bridge-route.md"),
-          "api-notes": os.path.join("references", "api-notes.md"), "file-route": os.path.join("references", "file-route.md")}
+          "api-notes": os.path.join("references", "api-notes.md"), "file-route": os.path.join("references", "file-route.md"),
+          "fea-nx": os.path.join("references", "fea-nx.md")}
 
 
 def _lines(topic):
@@ -117,6 +120,7 @@ def guide(topic: str = "overview", start_line: int = 0, max_lines: int = 220) ->
       "api-notes"   record formats, type codes, allowed / refused collections, .gts table layouts. Without start_line
                     it returns the section list with line numbers
       "file-route"  the 18 file/solver tools and the rules for .mec / .gts writing
+      "fea-nx"      MIDAS FEA NX extension: .fea compatibility, FEAmain.exe automation, FEA NX MecSolver
       "scripts"     the table of ready-made scripts in the skill's scripts folder
     start_line is 1-based; max_lines limits the answer (the reply says where to continue)."""
     if topic == "scripts":
@@ -332,6 +336,22 @@ def gts_add_nodal_forces(source_gts: str, output_gts: str, forces: List[Dict[str
       CREATE_1D in a 3D model carry 90 degrees, which lays a real section on its side.
     Afterwards open a COPY in a scratch GTS NX instance and read the deck it writes before trusting the file."""
     return P.add_nodal_forces(source_gts, output_gts, forces, force_unit, upright_beam_elements, overwrite)
+
+
+# ---------------------------------------------------------------------------------------------- MIDAS FEA NX extension
+@tool()
+def fea_inspect_model(fea_path: str) -> Dict[str, Any]:
+    """Inspect any MIDAS FEA NX native binary project file (.fea, FileVersion 370) without opening FEAmain.exe.
+    Returns node/element counts, materials, properties, analysis cases (e.g. SOL 101 Linear Static, SOL 300 Stages),
+    binary table list, and diagnostics."""
+    return F.inspect_fea(fea_path)
+
+
+@tool()
+def fea_run_solver(mec_path: str, threads: int = 1, wait: bool = True) -> Dict[str, Any]:
+    """Run MIDAS FEA NX 64-bit MecSolver.exe headlessly on a .mec solver deck (auto-selects -p 1 if >= 16 threads
+    on 3D meshes to prevent frontal-solver deadlocks). Returns elapsed time, .nfxp size, bisection count, and log tail."""
+    return F.run_fea_solver(mec_path, threads=threads, wait=wait)
 
 
 # ---------------------------------------------------------------------------------------------- direct file & solver tools

@@ -2,5 +2,6 @@
 *.ps1 text eol=crlf
 *.bat text eol=crlf
 *.gts binary
+*.fea binary
 *.nfxp binary
 *.png binary
