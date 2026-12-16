@@ -15,7 +15,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
-for p in (os.path.join(HERE, "filetools"), os.path.join(SKILL, "mcp_server")):
+for p in (HERE, os.path.join(HERE, "filetools")):
     if p not in sys.path:
         sys.path.insert(0, p)
 

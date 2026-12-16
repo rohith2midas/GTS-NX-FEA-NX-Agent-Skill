@@ -1,6 +1,6 @@
 # Direct `.mec` deck and `.gts` project authoring reference
 
-All 18 functions run from the command line with no MCP connection and no GTS NX window:
+All 18 functions run from the command line with no GTS NX window:
 ```powershell
 python scripts\filetools\run_tool.py list
 python scripts\filetools\run_tool.py help <tool>

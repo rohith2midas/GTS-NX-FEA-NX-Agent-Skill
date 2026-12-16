@@ -1,5 +1,5 @@
-"""Run one of the 18 file-route tools (the functions of the midas-gts-nx MCP server) from the command line.
-No MCP connection and no GTS NX window is needed.
+"""Run one of the 18 direct file, solver, and result tools from the command line.
+No GTS NX window is needed.
 
     python run_tool.py list                         the tools, one line each
     python run_tool.py help <tool>                  parameters with defaults, and the tool's own description
@@ -18,15 +18,15 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-SKIP = {"install_claude_desktop_config", "run_claude_web_launcher", "create_combined_http_app"}
+SKIP = set()
 
 
 def load():
-    import server                                   # defines the tools; importing it starts nothing
-    tools = {n: f for n, f in vars(server).items()
-             if inspect.isfunction(f) and f.__module__ == "server" and not n.startswith("_")
+    import tools as _tools
+    tools = {n: f for n, f in vars(_tools).items()
+             if inspect.isfunction(f) and f.__module__ == "tools" and not n.startswith("_")
              and n not in SKIP and not inspect.iscoroutinefunction(f)}
-    return server, tools
+    return _tools, tools
 
 
 def plain(o):
@@ -49,12 +49,12 @@ def main(argv):
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__)
         return 0
-    server, tools = load()
+    mod, tools = load()
     if argv[0] == "list":
         for n, f in tools.items():
             first = (f.__doc__ or "").strip().splitlines()[0] if f.__doc__ else ""
             print(f"{n:<34}{first[:150]}")
-        print(f"\nsolver: {server.SOLVER_EXE} ({'found' if os.path.exists(server.SOLVER_EXE) else 'NOT FOUND'})")
+        print(f"\nsolver: {mod.SOLVER_EXE} ({'found' if os.path.exists(mod.SOLVER_EXE) else 'NOT FOUND'})")
         return 0
     if argv[0] == "help":
         f = tools[argv[1]]

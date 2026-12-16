@@ -1,19 +1,14 @@
 import os
 import sys
 import json
-import argparse
-import uvicorn
 from typing import List, Optional, Dict, Any
-from starlette.requests import Request
-from starlette.responses import JSONResponse, FileResponse
-from starlette.middleware.cors import CORSMiddleware
-from mcp.server.mcpserver import MCPServer, Image
-from mcp.server.transport_security import TransportSecuritySettings
 
 # Ensure local modules are importable
 THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 if THIS_DIR not in sys.path:
     sys.path.insert(0, THIS_DIR)
+
+"""Pure Python MIDAS GTS NX & FEA NX file, solver, and result tools (no MCP dependency)."""
 
 from midas_core import (
     SOLVER_EXE,
@@ -35,13 +30,6 @@ from midas_core import (
     inspect_gts_project,
     compile_gts_to_mec,
     build_3d_gts_and_mec_model,
-)
-
-mcp = MCPServer(
-    name="midas-gts-nx",
-    title="Midas GTS NX Headless Solver & Model Manager",
-    description="Inspect, edit, repair, solve (.mec -> MecSolver.exe), and extract binary results (.nfxp) for Midas GTS NX 3D geotechnical models without opening the GUI.",
-    version="1.0.0",
 )
 
 EXP_STAGES = [
@@ -69,7 +57,6 @@ EXP_STAGES = [
 ]
 
 
-@mcp.tool()
 def list_workspace_models(directory: str = "", recursive: bool = True) -> Dict[str, Any]:
     """
     List all Midas GTS NX (.mec, .fpn, .gts, .nfxp, .out, .log) files in a project directory.
@@ -111,7 +98,6 @@ def list_workspace_models(directory: str = "", recursive: bool = True) -> Dict[s
     return {"directory": directory, "solver_exe_detected": SOLVER_EXE, "total_files": len(files), "files": files}
 
 
-@mcp.tool()
 def inspect_mec_model(mec_path: str) -> Dict[str, Any]:
     """
     Parse any 2D, axisymmetric, or 3D Midas GTS NX .mec file and return a structured summary including:
@@ -125,7 +111,6 @@ def inspect_mec_model(mec_path: str) -> Dict[str, Any]:
     return inspect_mec(mec_path)
 
 
-@mcp.tool()
 def modify_mec_model(
     mec_path: str,
     output_path: str,
@@ -186,7 +171,6 @@ def modify_mec_model(
     )
 
 
-@mcp.tool()
 def run_mec_solver(
     mec_path: str,
     threads: int = 16,
@@ -201,23 +185,11 @@ def run_mec_solver(
     return start_solver(mec_path=mec_path, threads=threads, wait=wait)
 
 
-@mcp.tool()
 def check_solver_status(mec_path: str) -> Dict[str, Any]:
     """Check the live stage progress and completion status of a running or finished MecSolver.exe analysis."""
     return check_status(mec_path)
 
 
-def _to_mcp_image(png_path: str) -> Image:
-    """Compress PNG into a crisp ~55KB JPEG for MCP SSE transport so up to 6 stage images stay well below the 1 MB SSE limit."""
-    import io
-    from PIL import Image as PILImage
-    im = PILImage.open(png_path).convert("RGB")
-    buf = io.BytesIO()
-    im.save(buf, format="JPEG", quality=70, optimize=True)
-    return Image(data=buf.getvalue(), format="jpeg")
-
-
-@mcp.tool(structured_output=False)
 def extract_nfxp_results(
     nfxp_path: str,
     node_ids: List[int] = [83591, 83181],
@@ -238,12 +210,11 @@ def extract_nfxp_results(
                 continue
             p = img_info.get("local_png_path")
             if p and os.path.exists(p):
-                out_blocks.append(_to_mcp_image(p))
+                out_blocks.append({'image_path': p})
         return out_blocks
     return res
 
 
-@mcp.tool()
 def inspect_nfxp_file(nfxp_path: str) -> Dict[str, Any]:
     """
     Inspect ANY Midas GTS NX .nfxp binary result file (2D, axisymmetric, or 3D; static, staged, seepage, or SRM).
@@ -253,7 +224,6 @@ def inspect_nfxp_file(nfxp_path: str) -> Dict[str, Any]:
     return inspect_nfxp(nfxp_path)
 
 
-@mcp.tool()
 def extract_nfxp_element_results(
     nfxp_path: str,
     component: str = "TOTAL NORMAL-ZZ",
@@ -280,7 +250,6 @@ def extract_nfxp_element_results(
     )
 
 
-@mcp.tool(structured_output=False)
 def create_2d_slope_model(
     output_mec_path: str,
     slope_height: float = 10.0,
@@ -372,11 +341,10 @@ def create_2d_slope_model(
     )
     preview_png = res.get("preview_png_path")
     if preview_png and os.path.exists(preview_png):
-        return [json.dumps(res, indent=2), _to_mcp_image(preview_png)]
+        return {**res, 'preview_png_path': preview_png}
     return res
 
 
-@mcp.tool(structured_output=False)
 def generate_2d_contour_image(
     mec_path: str,
     nfxp_path: str,
@@ -398,11 +366,10 @@ def generate_2d_contour_image(
         step=step,
     )
     if os.path.exists(output_png_path):
-        return [json.dumps(res, indent=2), _to_mcp_image(output_png_path)]
+        return {**res, 'output_png_path': output_png_path}
     return res
 
 
-@mcp.tool()
 def create_3d_gts_model(
     output_gts_path: str,
     title: str = "3D_Geotechnical_Model",
@@ -451,7 +418,6 @@ def create_3d_gts_model(
     )
 
 
-@mcp.tool()
 def inspect_gts_model(gts_path: str) -> Dict[str, Any]:
     """
     Directly inspect any native binary Midas GTS NX project file (.gts, FileVersion 370) without needing a .mec file.
@@ -462,7 +428,6 @@ def inspect_gts_model(gts_path: str) -> Dict[str, Any]:
     return inspect_gts_project(gts_path)
 
 
-@mcp.tool()
 def export_gts_to_mec(gts_path: str, output_mec_path: str = "") -> Dict[str, Any]:
     """
     Compile any native binary Midas GTS NX project file (.gts v370) directly into a solver-ready Nastran .mec file
@@ -476,7 +441,6 @@ def export_gts_to_mec(gts_path: str, output_mec_path: str = "") -> Dict[str, Any
     )
 
 
-@mcp.tool()
 def export_gts_file(
     mec_path: str,
     output_gts_path: str = "",
@@ -497,7 +461,6 @@ def export_gts_file(
     )
 
 
-@mcp.tool()
 def export_gts_neutral_file(
     mec_path: str,
     output_fpn_path: str = "",
@@ -514,7 +477,6 @@ def export_gts_neutral_file(
     )
 
 
-@mcp.tool()
 def find_nodes_by_coordinates(
     mec_path: str,
     x: float = 0.0,
@@ -528,7 +490,6 @@ def find_nodes_by_coordinates(
     return find_nodes_near(mec_path=mec_path, x=x, y=y, z=z, max_count=max_count)
 
 
-@mcp.tool()
 def evaluate_pile_load_test(nfxp_path: str) -> Dict[str, Any]:
     """
     Compare a simulated .nfxp pile load test against the 21-stage experimental load-displacement curve.
@@ -571,7 +532,6 @@ def evaluate_pile_load_test(nfxp_path: str) -> Dict[str, Any]:
     }
 
 
-@mcp.tool(structured_output=False)
 def evaluate_geogrid_cylinder_test(
     directory_or_mec_path: str = "",
     include_plot: bool = True,
@@ -584,217 +544,5 @@ def evaluate_geogrid_cylinder_test(
     res = evaluate_geogrid_cylinder_test_core(directory_or_mec_path=directory_or_mec_path)
     p = res.get("comparison_plot_png_path")
     if include_plot and p and os.path.exists(p):
-        return [json.dumps(res, indent=2), _to_mcp_image(p)]
+        return {**res, 'comparison_plot_png_path': p}
     return res
-
-
-@mcp.custom_route("/images/{filename}", methods=["GET"])
-async def serve_contour_image(request: Request):
-    filename = os.path.basename(request.path_params["filename"])
-    search_dirs = list(REGISTERED_IMAGE_DIRS) + [
-        os.path.join(os.path.expanduser("~"), "Desktop"),
-    ]
-    for d in search_dirs:
-        candidate = os.path.join(d, filename)
-        if os.path.exists(candidate):
-            return FileResponse(candidate, media_type="image/png")
-    return JSONResponse({"error": f"Image not found: {filename}"}, status_code=404)
-
-
-def install_claude_desktop_config() -> None:
-    """Register MidasGTS_MCP in %APPDATA%\\Claude\\claude_desktop_config.json for 1-click Claude Desktop setup."""
-    appdata = os.environ.get("APPDATA", os.path.join(os.path.expanduser("~"), "AppData", "Roaming"))
-    claude_dir = os.path.join(appdata, "Claude")
-    os.makedirs(claude_dir, exist_ok=True)
-    cfg_path = os.path.join(claude_dir, "claude_desktop_config.json")
-
-    data: Dict[str, Any] = {}
-    if os.path.exists(cfg_path):
-        try:
-            with open(cfg_path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-        except Exception:
-            data = {}
-
-    if getattr(sys, "frozen", False):
-        cmd = sys.executable
-        args = ["--transport", "stdio"]
-    else:
-        cmd = sys.executable
-        args = [os.path.abspath(__file__), "--transport", "stdio"]
-
-    data.setdefault("mcpServers", {})["midas-gts-nx"] = {
-        "command": cmd,
-        "args": args,
-    }
-    with open(cfg_path, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2)
-
-    print("=" * 72)
-    print("  Midas GTS NX MCP Server — Claude Desktop Configured Successfully!")
-    print("=" * 72)
-    print(f"  Config file updated : {cfg_path}")
-    print(f"  Executable registered: {cmd} {' '.join(args)}")
-    print(f"  Detected MecSolver  : {SOLVER_EXE}")
-    print("\n  Next step: Restart the Claude Desktop app, and Midas GTS NX tools")
-    print("  will be automatically available in every conversation!")
-    print("=" * 72)
-
-
-def run_claude_web_launcher(host: str = "127.0.0.1", port: int = 8000) -> None:
-    """Start the HTTP MCP server AND bundled cloudflared tunnel in a single client-friendly console window."""
-    import re
-    import threading
-    import subprocess
-
-    exe_dir = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else THIS_DIR
-    cloudflared_exe = os.path.join(exe_dir, "cloudflared.exe")
-    if not os.path.exists(cloudflared_exe):
-        cloudflared_exe = os.path.join(THIS_DIR, "cloudflared.exe")
-
-    print("=" * 74)
-    print("  Midas GTS NX MCP Server — Claude Web UI (claude.ai) Launcher")
-    print("=" * 74)
-    print(f"  Detected MecSolver.exe : {SOLVER_EXE} ({'FOUND' if os.path.exists(SOLVER_EXE) else 'NOT FOUND - .mec/.nfxp reading still works!'})")
-    print(f"  Starting local server  : http://{host}:{port}/mcp")
-
-    app = create_combined_http_app()
-    server_thread = threading.Thread(
-        target=lambda: uvicorn.run(app, host=host, port=port, log_level="warning"),
-        daemon=True,
-    )
-    server_thread.start()
-
-    if not os.path.exists(cloudflared_exe):
-        print(f"\n  [!] cloudflared.exe not found at {cloudflared_exe}.")
-        print(f"  Running local HTTP MCP server only at http://{host}:{port}/mcp")
-        server_thread.join()
-        return
-
-    print("  Starting Cloudflare HTTPS Tunnel (please wait 3-5 seconds)...")
-    proc = subprocess.Popen(
-        [cloudflared_exe, "tunnel", "--url", f"http://127.0.0.1:{port}"],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-    )
-
-    tunnel_url = None
-    try:
-        assert proc.stdout is not None
-        for line in proc.stdout:
-            m = re.search(r"(https://[a-zA-Z0-9-]+\.trycloudflare\.com)", line)
-            if m and not tunnel_url:
-                tunnel_url = m.group(1)
-                os.environ["PUBLIC_TUNNEL_URL"] = tunnel_url
-                mcp_url = f"{tunnel_url}/mcp"
-                try:
-                    subprocess.run(["clip"], input=mcp_url, text=True, check=False)
-                    clip_msg = "(Automatically COPIED to your clipboard!)"
-                except Exception:
-                    clip_msg = ""
-
-                print("\n" + "=" * 74)
-                print("  READY! YOUR CLAUDE WEB UI CONNECTOR URL IS:")
-                print(f"\n      {mcp_url}")
-                print(f"\n  {clip_msg}")
-                print("-" * 74)
-                print("  How to connect in Claude Web UI (https://claude.ai):")
-                print("    1. Click your Profile Icon (bottom-left) -> Settings -> Connectors")
-                print("    2. Click 'Add custom connector'")
-                print("    3. Name: Midas GTS NX")
-                print(f"    4. URL : {mcp_url}")
-                print("  Keep this window open while using Claude Web UI. Press Ctrl+C to stop.")
-                print("=" * 74 + "\n")
-    except KeyboardInterrupt:
-        print("\nStopping Midas GTS NX MCP Server...")
-    finally:
-        proc.terminate()
-
-
-@mcp.custom_route("/", methods=["GET"])
-async def root_status(request: Request):
-    return JSONResponse({
-        "service": "Midas GTS NX MCP Server",
-        "status": "online",
-        "endpoints": {
-            "streamable_http": "/mcp",
-            "sse": "/sse",
-            "images": "/images/{filename}",
-        },
-        "tools": [
-            "list_workspace_models",
-            "create_2d_slope_model",
-            "create_3d_gts_model",
-            "inspect_gts_model",
-            "export_gts_to_mec",
-            "export_gts_file",
-            "export_gts_neutral_file",
-            "inspect_mec_model",
-            "modify_mec_model",
-            "run_mec_solver",
-            "check_solver_status",
-            "extract_nfxp_results",
-            "inspect_nfxp_file",
-            "extract_nfxp_element_results",
-            "generate_2d_contour_image",
-            "find_nodes_by_coordinates",
-            "evaluate_pile_load_test",
-            "evaluate_geogrid_cylinder_test",
-        ],
-    })
-
-
-def create_combined_http_app():
-    """Create a Starlette ASGI app supporting BOTH Streamable HTTP (/mcp) and SSE (/sse, /messages/) with tunnel-friendly security."""
-    security = TransportSecuritySettings(enable_dns_rebinding_protection=False)
-    app = mcp.streamable_http_app(
-        streamable_http_path="/mcp",
-        transport_security=security,
-        host="0.0.0.0",
-    )
-    sse_subapp = mcp.sse_app(
-        sse_path="/sse",
-        message_path="/messages/",
-        transport_security=security,
-        host="0.0.0.0",
-    )
-    for route in sse_subapp.routes:
-        if getattr(route, "path", None) in ("/sse", "/messages", "/messages/"):
-            app.routes.insert(0, route)
-
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-        expose_headers=["mcp-session-id"],
-    )
-    return app
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Midas GTS NX MCP Server")
-    parser.add_argument("--transport", choices=["stdio", "http", "sse"], default=None)
-    parser.add_argument("--claude-web", action="store_true", help="Start HTTP server + Cloudflare HTTPS tunnel for claude.ai")
-    parser.add_argument("--install-claude-desktop", action="store_true", help="Register this server in Claude Desktop config")
-    parser.add_argument("--host", default="0.0.0.0")
-    parser.add_argument("--port", type=int, default=8000)
-    args = parser.parse_args()
-
-    if args.install_claude_desktop:
-        install_claude_desktop_config()
-    elif args.claude_web or (args.transport is None and getattr(sys, "frozen", False)):
-        run_claude_web_launcher(host="127.0.0.1", port=args.port)
-    elif args.transport == "stdio":
-        mcp.run(transport="stdio")
-    elif args.transport == "sse":
-        security = TransportSecuritySettings(enable_dns_rebinding_protection=False)
-        app = mcp.sse_app(sse_path="/sse", message_path="/messages/", transport_security=security, host="0.0.0.0")
-        uvicorn.run(app, host=args.host, port=args.port)
-    else:
-        app = create_combined_http_app()
-        uvicorn.run(app, host=args.host, port=args.port)

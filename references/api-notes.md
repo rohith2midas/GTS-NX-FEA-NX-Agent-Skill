@@ -482,7 +482,7 @@ come back filled (centroid height and a shear value). `SECTION_TYPE` 0 = solid r
 deck writes one `LOAD, <n>, 1., 1., <set>, 1., <set> ...` per stage with every load set active in that stage.
 
 **Nodal force table in the .gts file** (`_GFORC`, between `_GCONS` and `_GRVT`; absent in a file without forces; n rows; read
-from a GUI-saved GTS NX file, written by `mcp_server/gts_patch.py`, accepted by v380 TEST 1106 - arrows drawn, `FORCE` cards
+from a GUI-saved GTS NX file, written by `scripts/gts_patch.py`, accepted by v380 TEST 1106 - arrows drawn, `FORCE` cards
 in the deck). All `DATAPOOL_COMPONENT_DATA` unless marked SIZE:
 
 | Component | Bytes per row | Value |

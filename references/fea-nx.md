@@ -14,7 +14,7 @@ MIDAS FEA NX shares the same underlying MIDAS NX platform (`_FXABULKDATAFILE_` F
 
 ## 2. Verified Differences vs. GTS NX
 
-1. **No WebView2 live API bridge:** `C:\Program Files\MIDAS\FEA NX` has no `SmartTools/composer.html` folder, so `relay.py` / `nx_bridge.js` / `bridge_*` tools do **not** apply to FEA NX. Use direct `.fea`/`.mec` authoring, `scripts/gtstable.py`, `scripts/fea_nx.py`, `mcp_server/gui_tools.py`, and `MecSolver.exe`.
+1. **No WebView2 live API bridge:** `C:\Program Files\MIDAS\FEA NX` has no `SmartTools/composer.html` folder, so `relay.py` / `nx_bridge.js` / `bridge_*` tools do **not** apply to FEA NX. Use direct `.fea`/`.mec` authoring, `scripts/gtstable.py`, `scripts/fea_nx.py`, `scripts/gui_tools.py`, and `MecSolver.exe`.
 2. **Executable & solver paths:**
    - Main GUI: `C:\Program Files\MIDAS\FEA NX\FEAmain.exe` (override with `FEANX_EXE`)
    - 64-bit solver: `C:\Program Files\MIDAS\FEA NX\64bit Solver\MecSolver.exe` (override with `FEANX_SOLVER_EXE`)
@@ -36,7 +36,6 @@ In Python:
 import os, sys
 SKILL = os.path.expanduser(r"~\.claude\skills\gts-nx")
 sys.path.insert(0, os.path.join(SKILL, "scripts"))
-sys.path.insert(0, os.path.join(SKILL, "mcp_server"))
 import fea_nx, gtstable, gui_tools
 
 print(fea_nx.status())

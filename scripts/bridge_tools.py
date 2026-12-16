@@ -9,8 +9,8 @@ import time
 import urllib.error
 import urllib.request
 
-SKILL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SCRIPTS = os.path.join(SKILL, "scripts")
+SCRIPTS = os.path.dirname(os.path.abspath(__file__))
+SKILL = os.path.dirname(SCRIPTS)
 if SCRIPTS not in sys.path:
     sys.path.insert(0, SCRIPTS)
 import nx  # noqa: E402
