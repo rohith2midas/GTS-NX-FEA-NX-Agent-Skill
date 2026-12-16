@@ -1,29 +1,29 @@
-# gts-nx MCP server
+# gts-nx Local MCP Server
 
-The `gts-nx` skill served over stdio MCP so any MCP-capable client (Claude Desktop, Antigravity, Codex, Claude Code, etc.) gets both routes to MIDAS GTS NX plus the skill's documentation.
+A **100% local (`stdio`)** MCP server exposing all 38 MIDAS GTS NX tools and documentation behind one connection for Claude Desktop, Antigravity, Codex, Claude Code, or any other MCP-capable client.
 
 ```powershell
-python gts_nx_mcp.py            # serve over stdio (started by an MCP client)
-python gts_nx_mcp.py --list     # print the 38 tools
+python gts_nx_mcp.py            # serve locally over stdio (spawned by your MCP client)
+python gts_nx_mcp.py --list     # print all 38 tools
 python test_connection.py       # end-to-end stdio smoke test in a temp folder
 ```
 
-Requirements: Python 3.10+ with `mcp`, `numpy`, and `Pillow` (`pip install -r ../requirements.txt`), plus MIDAS GTS NX for window automation or solving. The server reads `SKILL.md` and `references/` live from the skill folder it sits in.
+Requirements: Windows, Python 3.10+ with `mcp`, `numpy`, and `Pillow` (`pip install -r ../requirements.txt`), plus MIDAS GTS NX for window automation or solving. The server runs as a local child process on your machine and reads `SKILL.md` and `references/` live from this folder.
 
 ## Tools (38)
 
 | Group | Tools | What they do |
 |---|---|---|
-| Knowledge (2) | `guide`, `guide_search` | Read and search `SKILL.md` and `references/` (route choice, record formats, `.gts` binary layouts, rules) |
-| Route A — API bridge (10) | `bridge_status`, `bridge_start`, `bridge_stop`, `bridge_install`, `bridge_get`, `bridge_add`, `bridge_set`, `bridge_delete`, `bridge_op`, `bridge_backup` | Read and write the active model in a running GTS NX via the local relay and NX GeoTech page |
-| GTS NX windows (7) | `gui_windows`, `gui_screenshot`, `gui_output`, `gui_save`, `gui_save_as`, `gui_open`, `gui_perform` | Inspect, save, open, and run a model in a GTS NX window chosen by PID (window messages; no mouse/keyboard) |
-| Combined patch step (1) | `gts_add_nodal_forces` | Insert `_GFORC` nodal force records and upright beam roll angle (`_ECRD._BETAANGLE = 0`) into a saved `.gts` |
-| Route B — Direct files (18) | `create_3d_gts_model`, `create_2d_slope_model`, `inspect_gts_model`, `export_gts_to_mec`, `export_gts_file`, `export_gts_neutral_file`, `inspect_mec_model`, `modify_mec_model`, `find_nodes_by_coordinates`, `run_mec_solver`, `check_solver_status`, `inspect_nfxp_file`, `extract_nfxp_results`, `extract_nfxp_element_results`, `generate_2d_contour_image`, `list_workspace_models`, `evaluate_pile_load_test`, `evaluate_geogrid_cylinder_test` | Write `.mec` and `.gts` directly, solve headlessly with `MecSolver.exe`, and extract `.nfxp` results |
+| Knowledge (2) | `guide`, `guide_search` | Read and search `SKILL.md` and `references/` (workflows, record formats, `.gts` binary layouts, rules) |
+| Live API bridge (10) | `bridge_status`, `bridge_start`, `bridge_stop`, `bridge_install`, `bridge_get`, `bridge_add`, `bridge_set`, `bridge_delete`, `bridge_op`, `bridge_backup` | Read and write the active model in a running GTS NX via the local loopback relay (`127.0.0.1:10124`) and NX GeoTech page |
+| GTS NX windows (7) | `gui_windows`, `gui_screenshot`, `gui_output`, `gui_save`, `gui_save_as`, `gui_open`, `gui_perform` | Inspect, save, open, and run a model in a GTS NX window chosen by PID (native Windows messages; no mouse/keyboard) |
+| Binary `.gts` patch (1) | `gts_add_nodal_forces` | Insert `_GFORC` nodal force records and upright beam roll angle (`_ECRD._BETAANGLE = 0`) into a saved `.gts` |
+| Direct `.gts`/`.mec`/`.nfxp` & solver (18) | `create_3d_gts_model`, `create_2d_slope_model`, `inspect_gts_model`, `export_gts_to_mec`, `export_gts_file`, `export_gts_neutral_file`, `inspect_mec_model`, `modify_mec_model`, `find_nodes_by_coordinates`, `run_mec_solver`, `check_solver_status`, `inspect_nfxp_file`, `extract_nfxp_results`, `extract_nfxp_element_results`, `generate_2d_contour_image`, `list_workspace_models`, `evaluate_pile_load_test`, `evaluate_geogrid_cylinder_test` | Write `.mec` and `.gts` directly, solve headlessly with `MecSolver.exe`, and extract `.nfxp` results |
 
 ## Known Behaviour
 - A model built by `create_3d_gts_model` with all default arguments solves headless from its `.mec`, but GTS NX GUI may refuse it (*"There is no time step data at analysis control"*); `gui_perform` reports any `[Error]` lines from the Output pane.
 - Save unsaved work before calling `gui_open` / `gui_perform` on a window.
-- `bridge_start` spawns a detached `relay.py` process that stays running after the MCP server exits unless `bridge_stop` is called.
+- `bridge_start` spawns a detached `relay.py` process on `127.0.0.1:10124` that stays running after the MCP server exits unless `bridge_stop` is called.
 
 ## Registering with an MCP Client
 

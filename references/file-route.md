@@ -1,4 +1,4 @@
-# Route B in full: writing `.mec` decks and `.gts` files directly
+# Direct `.mec` deck and `.gts` project authoring reference
 
 All 18 functions run from the command line with no MCP connection and no GTS NX window:
 ```powershell

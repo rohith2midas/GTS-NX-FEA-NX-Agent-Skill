@@ -1,14 +1,31 @@
-# GTS NX Skill & MCP Server (`gts-nx`)
+# MIDAS GTS NX Agent Skill & Local MCP Server (`gts-nx`)
 
-An AI agent **skill** and **38-tool MCP server** for building, modifying, solving, and post-processing **MIDAS GTS NX** 2D and 3D geotechnical finite element models from Claude Code, Antigravity, Codex, or Claude Desktop.
+A unified AI agent **skill** and **local 38-tool MCP server** for building, editing, solving, and post-processing **MIDAS GTS NX** 2D and 3D geotechnical finite element models from Claude Code, Antigravity, Codex, or Claude Desktop.
 
-It combines two verified routes in one package:
+Everything runs **100% locally on your Windows machine** alongside your MIDAS GTS NX installation — models can be created or edited directly as native binary `.gts` projects and Nastran `.mec` decks, manipulated live inside an open GTS NX window (API bridge + window automation), patched at the binary table level, solved headlessly with `MecSolver.exe`, and post-processed from binary `.nfxp` result files.
 
-| Route | What it does | Requirements |
-|---|---|---|
-| **Route A — API Bridge** | Reads and writes the active model inside a running GTS NX window through the embedded NX GeoTech WebView2 channel, plus window-message automation (`gui_tools.py`) | Windows + MIDAS GTS NX (bridge tested on v380 builds) |
-| **Route B — Direct File Writing** | Generates native binary `.gts` (FileVersion 370) projects and Nastran `.mec` solver decks directly with no GUI, runs `MecSolver.exe` headlessly, and reads binary `.nfxp` result files | Windows + Python 3.10+ (MIDAS GTS NX solver for solving) |
-| **Route A + B Combined** | Build accepted records through the live API, Save As, patch API-refused binary tables (`_GFORC` nodal forces, `_ECRD._BETAANGLE`, `_GPRES`, `_FUNC`), verify the `.mec` deck, and reopen | Both |
+---
+
+## Capabilities
+
+- **End-to-end 2D & 3D modelling:** Generate native `.gts` (FileVersion 370) projects and `.mec` solver decks with soil stratigraphy, structural beams/trusses/plates, 2D/3D geogrids, interfaces, split boundary sets, prescribed displacements, gravity/nodal loads, and multi-stage construction sequences.
+- **Live GTS NX integration:** Connect to an open GTS NX window through its embedded NX GeoTech WebView2 API bridge to read/write model collections, plus PID-targeted window automation (`Save`, `Save As`, `Open`, `Analysis > Perform`, screenshots, and Output pane logs).
+- **Binary `.gts` patching & inspection:** Insert or update records not exposed on the live API channel (such as `_GFORC` nodal forces and `_ECRD._BETAANGLE` beam roll angles), or edit any binary table cleanly via `gtstable.py`.
+- **Headless solving & `.nfxp` post-processing:** Run `MecSolver.exe` directly from Python/CLI/MCP, monitor live convergence and bisections, and extract nodal/element results from `.nfxp` files (including multi-GB memory-mapped reading).
+
+---
+
+## How the Local MCP Server Works
+
+The included MCP server (`mcp_server/gts_nx_mcp.py`) is **strictly local** (uses MCP **`stdio`** transport — no cloud server and no open network ports):
+
+1. Your AI client (Claude Desktop, Claude Code, Antigravity, or Codex) spawns `python mcp_server/gts_nx_mcp.py` as a local background process on your PC and communicates over `stdin`/`stdout`.
+2. **Direct file & solver tools** read/write `.gts`, `.mec`, and `.nfxp` files directly on your local disk and invoke your local `MecSolver.exe`.
+3. **Window tools (`gui_*`)** send native Windows messages (`SendMessageW`/`PostMessageW`/`PrintWindow`) to a specific local `NXGTmain.exe` process ID (no mouse hijacking).
+4. **Live API tools (`bridge_*`)** talk to a local loopback relay (`127.0.0.1:10124`, protected by a random per-machine token in `scripts/token.txt`), which bridges to GTS NX's embedded WebView2 page (**Tools > NX GeoTech > 2D**).
+5. **Documentation tools (`guide`, `guide_search`)** serve `SKILL.md` and `references/` live from your local clone.
+
+Every user runs the server on their own Windows machine where MIDAS GTS NX is installed.
 
 ---
 
@@ -16,26 +33,26 @@ It combines two verified routes in one package:
 
 ```text
 gts-nx-skill/
-├── SKILL.md                  # Agent skill entry point (route selection, rules, recipes)
+├── SKILL.md                  # Unified agent skill instructions (workflows, rules, recipes)
 ├── requirements.txt          # Python dependencies
 ├── references/
-│   ├── api-notes.md          # Bridge protocol, allowed/refused collections, record schemas, .gts tables
-│   ├── bridge-route.md       # Route A detailed guide & script recipes
-│   └── file-route.md         # Route B 18 tools & canonical .gts / .mec modeling rules
+│   ├── api-notes.md          # API channel protocol, collections, record schemas, .gts binary tables
+│   ├── bridge-route.md       # Live API bridge guide, window helpers & script recipes
+│   └── file-route.md         # 18 file/solver tools & canonical .gts / .mec modelling rules
 ├── scripts/
-│   ├── nx.py, relay.py, nx_bridge.js, install_bridge.py   # Route A API bridge
+│   ├── nx.py, relay.py, nx_bridge.js, install_bridge.py   # Live GTS NX API bridge
 │   ├── gtstable.py, gts_dump_rows.py                      # Binary .gts table editor & inspector
 │   ├── nfxp.py, nfxp_big.py, nfxp_mm.py, extract_results.py  # Binary .nfxp result readers
-│   ├── backup_model.py, check_mesh.py, clear_model.py, ...   # Generic bridge helpers
-│   ├── mxt_import_test/      # Window-message helpers (open_model, scratch_deck, run_own, etc.)
-│   └── filetools/            # Route B 18-tool engine (midas_core, midas_3d_gts, midas_nfxp, run_tool, template_base.gts)
+│   ├── backup_model.py, check_mesh.py, clear_model.py, ...   # Generic model helpers
+│   ├── mxt_import_test/      # Isolated GTS NX process & window helpers
+│   └── filetools/            # 18-tool .gts/.mec/.nfxp engine + template_base.gts
 └── mcp_server/
-    ├── gts_nx_mcp.py         # Unified 38-tool stdio MCP server
-    ├── bridge_tools.py       # Route A reusable Python module
-    ├── gui_tools.py          # PID-targeted GTS NX window automation (Save, Open, Perform, Screenshot, Output)
-    ├── gts_patch.py          # Binary .gts patcher (nodal forces _GFORC + upright beam roll angle)
+    ├── gts_nx_mcp.py         # Unified 38-tool local stdio MCP server
+    ├── bridge_tools.py       # Live bridge Python helper module
+    ├── gui_tools.py          # PID-targeted GTS NX window automation
+    ├── gts_patch.py          # Binary .gts patcher (_GFORC nodal forces & beam roll angle)
     ├── test_connection.py    # End-to-end stdio smoke test
-    └── README.md             # MCP tool table & client registration details
+    └── README.md             # Full 38-tool table & client registration details
 ```
 
 ---
@@ -44,7 +61,7 @@ gts-nx-skill/
 
 ### 1. Prerequisites
 - **Windows** with **Python 3.10+**
-- **MIDAS GTS NX** installed (for `MecSolver.exe` headless solving and/or GUI bridge)
+- **MIDAS GTS NX** installed locally (for `MecSolver.exe` solving and/or live window automation)
 - Install Python dependencies:
   ```powershell
   pip install -r requirements.txt
@@ -52,7 +69,7 @@ gts-nx-skill/
 
 ### 2. Install as an Agent Skill
 
-Clone the repo directly into your agent's skills directory (folder name `gts-nx`):
+Clone the repo into your agent's skills directory (folder name `gts-nx`):
 
 - **Claude Code:**
   ```powershell
@@ -63,15 +80,15 @@ Clone the repo directly into your agent's skills directory (folder name `gts-nx`
   git clone https://github.com/rohith2midas/gts-nx-skill.git "$env:USERPROFILE\.agents\skills\gts-nx"
   ```
 
-### 3. Register as an MCP Server (Optional — for Claude Desktop, Antigravity, Codex, or Claude Code)
+### 3. Register the Local MCP Server (Optional — for Claude Desktop, Antigravity, Codex, or Claude Code)
 
-Replace `<PATH_TO_REPO>` with the cloned folder path (e.g. `C:/Users/<you>/.claude/skills/gts-nx`):
+Replace `<PATH_TO_REPO>` with your local clone path (e.g. `C:/Users/<you>/.claude/skills/gts-nx`):
 
 - **Claude Code:**
   ```powershell
   claude mcp add --scope user gts-nx -- python "<PATH_TO_REPO>\mcp_server\gts_nx_mcp.py"
   ```
-- **Claude Desktop / Antigravity (`mcp_config.json` / `claude_desktop_config.json`):**
+- **Claude Desktop / Antigravity (`claude_desktop_config.json` / `mcp_config.json`):**
   ```json
   {
     "mcpServers": {
@@ -93,7 +110,7 @@ Replace `<PATH_TO_REPO>` with the cloned folder path (e.g. `C:/Users/<you>/.clau
 
 ## Quick Start
 
-### Route B (CLI — no GTS NX window needed)
+### Direct File & Solver CLI
 ```powershell
 python scripts\filetools\run_tool.py list
 python scripts\filetools\run_tool.py help create_3d_gts_model
@@ -101,12 +118,12 @@ python scripts\filetools\run_tool.py inspect_gts_model gts_path=C:\path\to\model
 python scripts\filetools\run_tool.py run_mec_solver mec_path=C:\path\to\model.mec wait=true
 ```
 
-### Route A (API Bridge to a running GTS NX window)
-1. Start the local relay (creates a per-machine `scripts/token.txt` on first run):
+### Live GTS NX API Bridge
+1. Start the local loopback relay (generates a per-machine `scripts/token.txt` on first run):
    ```powershell
    python -u scripts\relay.py
    ```
-2. Install the bridge script into your GTS NX `SmartTools` folder once per install (creates a backup `composer.html.before-bridge`; `uninstall` reverts it):
+2. Install the bridge script into your GTS NX `SmartTools` folder once per install (keeps `composer.html.before-bridge`; `uninstall` reverts it):
    ```powershell
    python scripts\install_bridge.py install "<GTS NX install folder>"
    ```
@@ -116,15 +133,8 @@ python scripts\filetools\run_tool.py run_mec_solver mec_path=C:\path\to\model.me
    python -c "import sys; sys.path.insert(0,'scripts'); import nx; print(nx.op(nx.UNIT, None), len(nx.db_get('MSET')))"
    ```
 
-### Verify the MCP Server
+### Verify the Local MCP Server
 ```powershell
 python mcp_server\gts_nx_mcp.py --list
 python mcp_server\test_connection.py
 ```
-
----
-
-## Security & Safety Notes
-- `scripts/relay.py` binds to `127.0.0.1:10124` only and generates a local random token in `scripts/token.txt` (git-ignored) so other web pages cannot drive your GTS NX session.
-- `mcp_server/gts_nx_mcp.py` runs over local stdio only.
-- Always work on copies when testing `.gts` edits or running headless solves; never overwrite a model currently open in GTS NX.

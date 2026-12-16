@@ -1,15 +1,14 @@
-"""MCP server for the gts-nx skill: both routes to a MIDAS GTS NX model behind one connection.
+"""Local stdio MCP server for the MIDAS GTS NX unified skill (38 tools behind one connection).
 
-    python gts_nx_mcp.py                    serve over stdio (what an MCP client starts)
+    python gts_nx_mcp.py                    serve locally over stdio (what an MCP client starts)
     python gts_nx_mcp.py --list             print the tools and exit (no connection)
-    python serve_web.py                     serve over HTTPS through a tunnel, for claude.ai (see that file)
 
 Tool groups
-    guide, guide_search      the skill's own text: route choice, rules, record formats, worked projects
-    bridge_*                 Route A - read and write the model open in a running GTS NX through its API bridge
-    gui_*                    save, open, run and look at a GTS NX window by process id (window messages)
-    gts_add_nodal_forces     the file step that completes an API-built model (nodal forces, beam roll angle)
-    the 18 file tools        Route B - write .mec / .gts directly, solve headless, read .nfxp (from midas-gts-nx)
+    guide, guide_search      the skill's own documentation: workflows, rules, record formats
+    bridge_*                 read and write the active model in a running GTS NX via the local API bridge
+    gui_*                    save, open, run and inspect a GTS NX window by process id (Windows messages)
+    gts_add_nodal_forces     patch _GFORC nodal forces and upright beam roll angle into a saved .gts file
+    the 18 file/solver tools write .mec / .gts directly, solve headless with MecSolver, read .nfxp results
 
 The server lives inside the skill folder and reads SKILL.md and references/ when asked, so it is never out of
 step with the skill. Nothing is written to stdout except the MCP stream.
@@ -37,20 +36,19 @@ with contextlib.redirect_stdout(sys.stderr):
     import gts_patch as P  # noqa: E402
     import server as FILETOOLS  # noqa: E402  (the midas-gts-nx tool functions; importing starts nothing)
 
-INSTRUCTIONS = """GTS NX by two routes. Call guide("overview") before the first modelling step of a session: it says which route
-to use and holds the rules below in full.
+INSTRUCTIONS = """Unified MIDAS GTS NX MCP server. Call guide("overview") before the first modelling step of a session for the full workflow and rules.
 
-Route A (bridge_* tools) reads and writes the model in the ACTIVE tab of a running GTS NX window through its API.
-It needs the relay (bridge_start) and the page Tools > NX GeoTech > 2D open in that window. Call bridge_status first and
+Live GTS NX API (bridge_* tools) reads and writes the model in the ACTIVE tab of a running GTS NX window.
+It needs the local relay (bridge_start) and the page Tools > NX GeoTech > 2D open in that window. Call bridge_status first and
 again before every batch of writes: it tells you which model and which units you are talking to. Values go in the
 session's units. Read back what you write. The API refuses nodal forces, pressures, beam orientation, functions and 3D
 meshing.
 
-Route B (create_3d_gts_model, create_2d_slope_model, export_*, inspect_*, modify_mec_model, run_mec_solver,
-extract_nfxp_*) writes the solver deck (.mec) and the project file (.gts) directly, solves headless and reads results.
-No GTS NX window is needed. File and deck values are always N and m.
+Direct file & solver tools (create_3d_gts_model, create_2d_slope_model, export_*, inspect_*, modify_mec_model, run_mec_solver,
+extract_nfxp_*) write the solver deck (.mec) and project file (.gts) directly, solve headless and read results.
+No GTS NX window is needed. File and deck values are always SI (N and m).
 
-Together: build through the API, gui_save_as, gts_add_nodal_forces for what the API refused, check the deck from a
+Combined workflow: build through the live API, gui_save_as, gts_add_nodal_forces for what the API refused, verify the deck from a
 scratch copy, gui_open the finished file, gui_perform.
 
 Rules of the person this was built for: loads are real load records in load sets that stages switch on and off, never a
@@ -113,12 +111,12 @@ def guide(topic: str = "overview", start_line: int = 0, max_lines: int = 220) ->
     """Read the skill's own documentation. Call guide("overview") first in a session.
 
     topic:
-      "overview"    which route to use, the essentials of each, the combined recipe, solving, the user's rules
-      "bridge"      Route A in full plus every recorded project (1,800 lines). Without start_line it returns the
+      "overview"    workflow guide, essentials, combined patch recipe, solving, engineering rules
+      "bridge"      live API bridge guide, window helpers, and script recipes. Without start_line it returns the
                     contents list with line numbers; pass start_line to read a part
       "api-notes"   record formats, type codes, allowed / refused collections, .gts table layouts. Without start_line
                     it returns the section list with line numbers
-      "file-route"  Route B: the 18 file tools and the rules for .mec / .gts writing
+      "file-route"  the 18 file/solver tools and the rules for .mec / .gts writing
       "scripts"     the table of ready-made scripts in the skill's scripts folder
     start_line is 1-based; max_lines limits the answer (the reply says where to continue)."""
     if topic == "scripts":
@@ -161,7 +159,7 @@ def guide_search(query: str, max_hits: int = 30) -> Dict[str, Any]:
     return {"query": query, "hits_total": len(hits), "hits": hits[:max_hits]}
 
 
-# ---------------------------------------------------------------------------------------------- Route A: bridge
+# ---------------------------------------------------------------------------------------------- live API bridge
 @tool()
 def bridge_status() -> Dict[str, Any]:
     """Where the API bridge stands: is the relay running, is the NX GeoTech page connected, which GTS NX windows exist,
@@ -336,7 +334,7 @@ def gts_add_nodal_forces(source_gts: str, output_gts: str, forces: List[Dict[str
     return P.add_nodal_forces(source_gts, output_gts, forces, force_unit, upright_beam_elements, overwrite)
 
 
-# ---------------------------------------------------------------------------------------------- Route B: file tools
+# ---------------------------------------------------------------------------------------------- direct file & solver tools
 NO_STRUCTURED = {"extract_nfxp_results", "create_2d_slope_model", "generate_2d_contour_image", "evaluate_geogrid_cylinder_test"}
 FILE_TOOLS = ["list_workspace_models", "create_3d_gts_model", "create_2d_slope_model", "inspect_gts_model", "export_gts_to_mec",
               "export_gts_file", "export_gts_neutral_file", "inspect_mec_model", "modify_mec_model", "find_nodes_by_coordinates",

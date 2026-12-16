@@ -1,4 +1,4 @@
-# Route A in full: driving a running GTS NX through the API bridge
+# Live GTS NX API bridge reference
 
 ## Contents (line numbers of this file)
 
@@ -69,11 +69,11 @@ Habits that prevent corrupted models:
 
 | Need | Why not | How to handle it |
 |---|---|---|
-| 3D auto-meshing of a solid | Only 1D and 2D mesh ops (`GEN_1D`, `GEN_2D`) are exposed | Write a structured hexa grid directly via `NODE` + `ELEM`, or mesh via Route B (Gmsh / `create_3d_gts_model`) |
-| Pressure, nodal force, moment, body force, prescribed displacement, functions, beam `_ECRD` | `GPRES`, `GFORC`, `GMMNT`, `BODYFORCE`, `GDISP`, `FUNC`, `ECRD` are blocked | Create the load set (`LSET`) and stage switches (`STAG`) through the bridge, Save As, then patch the table into the saved `.gts` (Route A + B, `mcp_server/gts_patch.py`) |
+| 3D auto-meshing of a solid | Only 1D and 2D mesh ops (`GEN_1D`, `GEN_2D`) are exposed | Write a structured hexa grid directly via `NODE` + `ELEM`, or mesh directly to `.gts` (Gmsh / `create_3d_gts_model`) |
+| Pressure, nodal force, moment, body force, prescribed displacement, functions, beam `_ECRD` | `GPRES`, `GFORC`, `GMMNT`, `BODYFORCE`, `GDISP`, `FUNC`, `ECRD` are blocked | Create the load set (`LSET`) and stage switches (`STAG`) through the bridge, Save As, then patch the table into the saved `.gts` (`mcp_server/gts_patch.py`) |
 | Save, open, perform, screenshot | Not on the `nx-api:` channel | Use `mcp_server/gui_tools.py` (`Win(pid).save_as`, `.open`, `.perform`, `.screenshot`, `.output_tail`) |
 
-When building a new model file from scratch with nothing open in GTS NX, use **Route B** (`references/file-route.md`) directly.
+When building a new model file from scratch with nothing open in GTS NX, write `.gts`/`.mec` directly (`references/file-route.md`).
 
 ## Recipes (scripts/)
 
@@ -97,7 +97,7 @@ When building a new model file from scratch with nothing open in GTS NX, use **R
 | `open_save_test.ps1 -Model <copy.gts> [-Save]` | Open a scratch copy in an isolated GTS NX process, check for dialogs, optionally save, close |
 | `mxt_import_test/open_model.py`, `scratch_deck.py`, `run_own.sh`, `run_analysis.sh` | Isolated GTS NX process helpers (open visibly, export `.mec` deck, unattended solve) |
 | `mxt_import_test/save_as.py`, `perform.py`, `close_open.py`, `setunit.py`, `cap.py`, `tv.py` | Legacy window-message helpers (prefer `mcp_server/gui_tools.py` for new Python scripts) |
-| `filetools/run_tool.py` | CLI runner for all 18 Route B file tools (`list`, `help <tool>`, `<tool> key=value`) |
+| `filetools/run_tool.py` | CLI runner for all 18 direct file/solver tools (`list`, `help <tool>`, `<tool> key=value`) |
 
 Shell elements on an existing solid mesh: draw the outline with `LINES` on the surface, then run `nx.GEN_2D` on the outline's edge keys with the shell property. When the solid mesh already has nodes at those positions, GTS NX reuses them so the shell shares nodes with the solid.
 
