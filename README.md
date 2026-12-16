@@ -165,3 +165,12 @@ You do **not** need to register an MCP server, run `relay.py`, or modify your GT
 python mcp_server\gts_nx_mcp.py --list
 python mcp_server\test_connection.py
 ```
+
+---
+
+## Security, Engineering Disclaimer & License
+
+- **Security:** See [SECURITY.md](SECURITY.md) for the local-only security model, safe usage practices (`token.txt`, backups, `SmartTools` uninstall, UDSM DLL trust), and private vulnerability reporting.
+- **Engineering Disclaimer:** This is an unofficial, community-maintained toolset and is not affiliated with or endorsed by MIDAS Information Technology Co., Ltd. Always verify generated `.gts`/`.mec` models, equilibrium checks, and solver logs before using results for engineering design.
+- **License:** Released under the [MIT License](LICENSE).
+
