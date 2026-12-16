@@ -1,4 +1,4 @@
-# MIDAS GTS NX & FEA NX Agent Skill & Local MCP Server (`gts-nx`)
+# MIDAS GTS NX & FEA NX Agent Skill
 
 A unified AI agent **skill** and **local 40-tool MCP server** for building, editing, solving, and post-processing **MIDAS GTS NX** (`.gts`) and **MIDAS FEA NX** (`.fea`) 2D and 3D finite element models.
 
