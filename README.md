@@ -110,15 +110,42 @@ Replace `<PATH_TO_REPO>` with your local clone path (e.g. `C:/Users/<you>/.claud
 
 ## Quick Start
 
-### Direct File & Solver CLI
-```powershell
-python scripts\filetools\run_tool.py list
-python scripts\filetools\run_tool.py help create_3d_gts_model
-python scripts\filetools\run_tool.py inspect_gts_model gts_path=C:\path\to\model.gts
-python scripts\filetools\run_tool.py run_mec_solver mec_path=C:\path\to\model.mec wait=true
-```
+### Without MCP and Without the API Bridge (Standalone CLI & Python)
 
-### Live GTS NX API Bridge
+You do **not** need to register an MCP server, run `relay.py`, or modify your GTS NX `SmartTools` folder. Clone the repository, install `requirements.txt`, and use the tools directly from PowerShell, Python, or any shell-capable AI agent (by pointing it to `SKILL.md`):
+
+1. **Create, inspect, convert, solve headlessly, and read `.nfxp` results via CLI:**
+   ```powershell
+   python scripts\filetools\run_tool.py list
+   python scripts\filetools\run_tool.py help create_3d_gts_model
+   python scripts\filetools\run_tool.py create_3d_gts_model --json args.json
+   python scripts\filetools\run_tool.py inspect_gts_model gts_path=C:\path\to\model.gts
+   python scripts\filetools\run_tool.py run_mec_solver mec_path=C:\path\to\model.mec wait=true
+   python scripts\filetools\run_tool.py inspect_nfxp_file nfxp_path=C:\path\to\model.nfxp
+   ```
+2. **Edit binary `.gts` tables or patch nodal forces directly in Python:**
+   - `scripts/gtstable.py` and `scripts/gts_dump_rows.py` — inspect and edit any `.gts` table while leaving untouched blocks byte-identical.
+   - `mcp_server/gts_patch.py` (`add_nodal_forces(...)`) — insert `_GFORC` nodal loads and beam roll angles into a `.gts` file.
+3. **Open a `.gts` model in GTS NX and run it visibly (still no MCP and no API bridge):**
+   - `mcp_server/gui_tools.py` works against any standard MIDAS GTS NX installation using native Windows messages (`Win(pid)`):
+     ```python
+     import sys
+     sys.path.insert(0, r"<PATH_TO_REPO>\mcp_server")
+     import gui_tools
+
+     print(gui_tools.processes())            # find running NXGTmain.exe PID
+     win = gui_tools.Win(pid)
+     win.open(r"C:\path\to\model.gts")       # open model in GTS NX
+     win.perform()                           # run Analysis > Perform visibly
+     win.screenshot(r"C:\path\view.png")     # capture window
+     print(win.output_tail(30))              # read Output pane messages
+     ```
+   - Or launch a fresh GTS NX window showing a model directly:
+     ```powershell
+     python scripts\mxt_import_test\open_model.py C:\path\to\model.gts
+     ```
+
+### Optional: Live GTS NX API Bridge (Read/Write Active Model Tab)
 1. Start the local loopback relay (generates a per-machine `scripts/token.txt` on first run):
    ```powershell
    python -u scripts\relay.py
